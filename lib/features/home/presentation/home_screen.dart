@@ -114,6 +114,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  static const _premiumLanguages = {'ka', 'uz'};
+
   Future<void> _showLanguagePicker() async {
     final picked = await showModalBottomSheet<LanguageInfo>(
       context: context,
@@ -132,24 +134,74 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             ...supportedLanguages.map(
-              (lang) => ListTile(
-                title: Text(lang.name),
-                subtitle: Text(lang.nativeName,
-                    style: const TextStyle(color: AppColors.textSecondary)),
-                trailing: _selectedLanguage.code == lang.code
-                    ? const Icon(Icons.check, color: AppColors.primary)
-                    : null,
-                onTap: () => Navigator.pop(ctx, lang),
-              ),
+              (lang) {
+                final isPremium = _premiumLanguages.contains(lang.code);
+                return ListTile(
+                  title: Text(
+                    lang.name,
+                    style: TextStyle(
+                      color: isPremium ? AppColors.textSecondary : null,
+                    ),
+                  ),
+                  subtitle: Text(lang.nativeName,
+                      style: const TextStyle(color: AppColors.textSecondary)),
+                  trailing: isPremium
+                      ? const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('👑', style: TextStyle(fontSize: 16)),
+                            SizedBox(width: 4),
+                            Icon(Icons.lock_outline,
+                                size: 18, color: AppColors.textSecondary),
+                          ],
+                        )
+                      : _selectedLanguage.code == lang.code
+                          ? const Icon(Icons.check, color: AppColors.primary)
+                          : null,
+                  onTap: () => Navigator.pop(ctx, lang),
+                );
+              },
             ),
             const SizedBox(height: 8),
           ],
         ),
       ),
     );
-    if (picked != null && picked.code != _selectedLanguage.code) {
-      await _loadLanguage(picked);
+    if (picked == null || picked.code == _selectedLanguage.code) return;
+    if (_premiumLanguages.contains(picked.code)) {
+      if (!mounted) return;
+      final upgrade = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('${picked.name} is a Premium language'),
+          content: const Text(
+            'Upgrade to unlock all travel languages for \$7.99/month.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Maybe later'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+              child: const Text('Upgrade'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (upgrade == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Coming soon — sign up at koalaapp.com to be notified'),
+          ),
+        );
+      }
+      return;
     }
+    await _loadLanguage(picked);
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:string_similarity/string_similarity.dart';
 import 'package:koala/core/constants/app_colors.dart';
@@ -179,6 +180,13 @@ class _LessonScreenState extends State<LessonScreen> {
               explanation: _explanation,
               speakText: _speakText,
               onNext: _onNext,
+              lessonId: widget.lessonId,
+              exerciseIndex: _currentIndex,
+              exerciseText: (_exercises[_currentIndex]['prompt']
+                      as String? ??
+                  _exercises[_currentIndex]['sentence'] as String? ??
+                  _exercises[_currentIndex]['verb'] as String? ??
+                  ''),
             ),
         ],
       ),
@@ -256,6 +264,9 @@ class _AnswerFooter extends StatefulWidget {
   final String explanation;
   final String speakText;
   final VoidCallback onNext;
+  final String lessonId;
+  final int exerciseIndex;
+  final String exerciseText;
 
   const _AnswerFooter({
     required this.correct,
@@ -263,6 +274,9 @@ class _AnswerFooter extends StatefulWidget {
     required this.explanation,
     required this.speakText,
     required this.onNext,
+    required this.lessonId,
+    required this.exerciseIndex,
+    required this.exerciseText,
   });
 
   @override
@@ -379,6 +393,49 @@ class _AnswerFooterState extends State<_AnswerFooter> {
     }
   }
 
+  Future<void> _showFlagSheet(BuildContext context) async {
+    const options = ['Wrong translation', 'Unnatural phrasing', 'Other'];
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
+              child: Text(
+                'Report an issue',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ),
+            ...options.map(
+              (opt) => ListTile(
+                title: Text(opt),
+                onTap: () => Navigator.pop(ctx, opt),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    final box = await Hive.openBox('flagged');
+    final key = '${widget.lessonId}_${widget.exerciseIndex}';
+    await box.put(key, {
+      'issue': picked,
+      'exercise': widget.exerciseText,
+      'ts': DateTime.now().toIso8601String(),
+    });
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Thanks! We'll review this.")),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -451,7 +508,15 @@ class _AnswerFooterState extends State<_AnswerFooter> {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              IconButton(
+                icon: const Icon(Icons.flag_outlined,
+                    color: AppColors.textSecondary, size: 20),
+                tooltip: 'Report an issue',
+                onPressed: () => _showFlagSheet(context),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+              const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: widget.onNext,
                 style: ElevatedButton.styleFrom(

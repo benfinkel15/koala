@@ -22,6 +22,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ('Danish', 'da', '🇩🇰'),
     ('Indonesian', 'id', '🇮🇩'),
     ('Georgian', 'ka', '🇬🇪'),
+    ('Uzbek', 'uz', '🇺🇿'),
     ('Spanish', 'es', '🇪🇸'),
     ('French', 'fr', '🇫🇷'),
     ('Italian', 'it', '🇮🇹'),
@@ -218,7 +219,9 @@ class _GoalStep extends StatelessWidget {
   }
 }
 
-class _LanguageStep extends StatelessWidget {
+const _premiumLanguages = {'ka', 'uz'};
+
+class _LanguageStep extends StatefulWidget {
   final String? selectedCode;
   final List<(String, String, String)> languages;
   final ValueChanged<String> onSelect;
@@ -231,6 +234,48 @@ class _LanguageStep extends StatelessWidget {
     required this.onSelect,
     required this.onDone,
   });
+
+  @override
+  State<_LanguageStep> createState() => _LanguageStepState();
+}
+
+class _LanguageStepState extends State<_LanguageStep> {
+  Future<void> _handleTap(String code, String name) async {
+    if (!_premiumLanguages.contains(code)) {
+      widget.onSelect(code);
+      return;
+    }
+    final upgrade = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('$name is a Premium language'),
+        content: Text(
+          'Upgrade to unlock all travel languages for \$7.99/month.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Maybe later'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+            child: const Text('Upgrade'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (upgrade == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Coming soon — sign up at koalaapp.com to be notified'),
+        ),
+      );
+    }
+    // Keep German selected (do not call onSelect for premium)
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -254,18 +299,23 @@ class _LanguageStep extends StatelessWidget {
           const SizedBox(height: 32),
           Expanded(
             child: ListView(
-              children: languages.map((lang) {
+              children: widget.languages.map((lang) {
                 final (name, code, flag) = lang;
-                final selected = selectedCode == code;
+                final selected = widget.selectedCode == code;
+                final isPremium = _premiumLanguages.contains(code);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: InkWell(
-                    onTap: () => onSelect(code),
+                    onTap: () => _handleTap(code, name),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       decoration: BoxDecoration(
-                        color: selected ? AppColors.primary.withOpacity(0.1) : AppColors.surface,
+                        color: isPremium
+                            ? Colors.grey.shade100
+                            : selected
+                                ? AppColors.primary.withOpacity(0.1)
+                                : AppColors.surface,
                         border: Border.all(
                           color: selected ? AppColors.primary : Colors.grey.shade300,
                           width: selected ? 2 : 1,
@@ -274,7 +324,10 @@ class _LanguageStep extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          Text(flag, style: const TextStyle(fontSize: 28)),
+                          Text(flag,
+                              style: TextStyle(
+                                  fontSize: 28,
+                                  color: isPremium ? null : null)),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Text(
@@ -282,11 +335,23 @@ class _LanguageStep extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: selected ? AppColors.primary : AppColors.textPrimary,
+                                color: isPremium
+                                    ? AppColors.textSecondary
+                                    : selected
+                                        ? AppColors.primary
+                                        : AppColors.textPrimary,
                               ),
                             ),
                           ),
-                          if (selected) const Icon(Icons.check_circle, color: AppColors.primary),
+                          if (isPremium) ...[
+                            const Text('👑',
+                                style: TextStyle(fontSize: 16)),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.lock_outline,
+                                size: 18, color: AppColors.textSecondary),
+                          ] else if (selected)
+                            const Icon(Icons.check_circle,
+                                color: AppColors.primary),
                         ],
                       ),
                     ),
@@ -299,7 +364,7 @@ class _LanguageStep extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: selectedCode != null ? onDone : null,
+              onPressed: widget.selectedCode != null ? widget.onDone : null,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(vertical: 16),

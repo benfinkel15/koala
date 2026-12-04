@@ -3,6 +3,7 @@ import 'package:koala/content/danish/passages.dart';
 import 'package:koala/content/dutch/passages.dart';
 import 'package:koala/content/georgian/passages.dart';
 import 'package:koala/content/german/passages.dart';
+import 'package:koala/content/uzbek/passages.dart';
 import 'package:koala/content/indonesian/passages.dart';
 import 'package:koala/core/constants/app_colors.dart';
 import 'package:koala/services/audio_service.dart';
@@ -28,7 +29,7 @@ class _PassageScreenState extends State<PassageScreen> {
   void initState() {
     super.initState();
     try {
-      _passage = [...germanPassages, ...dutchPassages, ...danishPassages, ...indonesianPassages, ...georgianPassages]
+      _passage = [...germanPassages, ...dutchPassages, ...danishPassages, ...indonesianPassages, ...georgianPassages, ...uzbekPassages]
           .firstWhere((p) => p.id == widget.passageId);
     } catch (_) {}
   }

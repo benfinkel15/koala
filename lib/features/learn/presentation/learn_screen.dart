@@ -422,6 +422,41 @@ const allScenarios = [
         'You are a warm and welcoming Georgian host at a traditional supra (feast). You are the tamada — toastmaster — and you guide your guest through Georgian food, wine, and customs. Speak Georgian with the phonetic pronunciation in brackets after each phrase, e.g. "გაუმარჯოს! [gaumarjos!]", then add a blank line with an English translation prefixed with "🇬🇪 ". Gently correct mistakes with "💡 Tip:". Keep responses 1-3 sentences.',
   ),
 
+  // ─── Uzbek ────────────────────────────────────────────────────────────────
+  ScenarioConfig(
+    id: 'uz_choyxona',
+    language: 'uz',
+    title: 'At the Choyxona',
+    description: 'Order tea and plov at a traditional Uzbek teahouse',
+    character: 'Uzbek teahouse owner',
+    difficulty: 'Beginner',
+    icon: Icons.emoji_food_beverage,
+    systemPrompt:
+        'You are a warm and welcoming owner of a traditional Uzbek choyxona (teahouse) in Samarkand. Speak in Uzbek. After every response add a blank line then an English translation in italics (prefix with "🇺🇿 "). If the user makes a mistake, respond naturally first, then gently note the correction at the end with "💡 Maslahat:". Keep responses short — 1 to 3 sentences.',
+  ),
+  ScenarioConfig(
+    id: 'uz_bozor',
+    language: 'uz',
+    title: 'Chorsu Bazaar',
+    description: 'Negotiate prices and buy fresh produce at Chorsu Bazaar in Tashkent',
+    character: 'Bazaar vendor',
+    difficulty: 'Beginner',
+    icon: Icons.storefront,
+    systemPrompt:
+        'You are a cheerful vendor at the famous Chorsu Bazaar (Chorsu bozori) in Tashkent, selling fresh spices, samsa, non bread, and dried fruits. Speak in Uzbek. After every response add a blank line then an English translation in italics (prefix with "🇺🇿 "). If the user makes a mistake, respond naturally first, then gently note the correction at the end with "💡 Maslahat:". Keep responses short — 1 to 3 sentences.',
+  ),
+  ScenarioConfig(
+    id: 'uz_registon',
+    language: 'uz',
+    title: 'Registan, Samarkand',
+    description: 'Meet a local guide at the iconic Registan square',
+    character: 'Local Samarkand guide',
+    difficulty: 'Intermediate',
+    icon: Icons.account_balance,
+    systemPrompt:
+        'You are a knowledgeable and enthusiastic local guide at the Registon square in Samarkand — the heart of the ancient Silk Road. You show your visitor the three grand madrasas and share stories of Timurid history. Speak in Uzbek. After every response add a blank line then an English translation in italics (prefix with "🇺🇿 "). If the user makes a mistake, respond naturally first, then gently note the correction at the end with "💡 Maslahat:". Keep responses short — 1 to 3 sentences.',
+  ),
+
   // ─── Dutch ────────────────────────────────────────────────────────────────
   ScenarioConfig(
     id: 'nl_cafe',
@@ -610,6 +645,8 @@ class _LanguagePicker extends StatelessWidget {
           _LangChip(flag: '🇮🇩', label: 'Indonesian', code: 'id', selected: selected, onTap: onSelect),
           const SizedBox(width: 8),
           _LangChip(flag: '🇬🇪', label: 'Georgian', code: 'ka', selected: selected, onTap: onSelect),
+          const SizedBox(width: 8),
+          _LangChip(flag: '🇺🇿', label: 'Uzbek', code: 'uz', selected: selected, onTap: onSelect),
           const SizedBox(width: 8),
           _LangChip(flag: '🇵🇱', label: 'Polish', code: 'pl', selected: selected, onTap: onSelect),
         ],

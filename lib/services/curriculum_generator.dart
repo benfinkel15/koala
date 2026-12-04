@@ -6,6 +6,7 @@ import 'package:koala/content/dutch/curriculum.dart';
 import 'package:koala/content/georgian/curriculum.dart';
 import 'package:koala/content/german/curriculum.dart';
 import 'package:koala/content/indonesian/curriculum.dart';
+import 'package:koala/content/uzbek/curriculum.dart';
 
 class LanguageInfo {
   final String code;
@@ -25,6 +26,7 @@ const supportedLanguages = [
   LanguageInfo(code: 'da', name: 'Danish', nativeName: 'Dansk'),
   LanguageInfo(code: 'id', name: 'Indonesian', nativeName: 'Bahasa Indonesia'),
   LanguageInfo(code: 'ka', name: 'Georgian', nativeName: 'ქართული'),
+  LanguageInfo(code: 'uz', name: 'Uzbek', nativeName: "O'zbek"),
   LanguageInfo(code: 'es', name: 'Spanish', nativeName: 'Español'),
   LanguageInfo(code: 'fr', name: 'French', nativeName: 'Français'),
   LanguageInfo(code: 'it', name: 'Italian', nativeName: 'Italiano'),
@@ -98,6 +100,7 @@ class CurriculumService {
 
   String phoneticToScript(String word) {
     if (_currentCode == 'ka') return georgianPhonetics[word] ?? word;
+    if (_currentCode == 'uz') return uzbekPhonetics[word] ?? word;
     return word;
   }
 
@@ -136,6 +139,12 @@ class CurriculumService {
     if (code == 'ka') {
       _currentCode = 'ka';
       _current = CurriculumData(units: georgianUnits, exercises: georgianLessonExercises);
+      return _current!;
+    }
+
+    if (code == 'uz') {
+      _currentCode = 'uz';
+      _current = CurriculumData(units: uzbekUnits, exercises: uzbekLessonExercises);
       return _current!;
     }
 
