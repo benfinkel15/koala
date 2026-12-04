@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:koala/content/german/vocab_bank.dart';
 import 'package:koala/core/constants/app_colors.dart';
 import 'package:koala/services/progress_service.dart';
@@ -82,19 +83,61 @@ class _VocabScreenState extends State<VocabScreen> {
             ),
           ),
           Expanded(
-            child: byUnit.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No words found.',
-                      style: TextStyle(color: AppColors.textSecondary),
+            child: _completedLessons.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.menu_book_outlined,
+                            size: 64,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Your vocab bank is empty',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Complete lessons to unlock words. Each lesson adds vocabulary here.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          FilledButton(
+                            onPressed: () => context.push('/lesson/u1_l1'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                            ),
+                            child: const Text('Start your first lesson'),
+                          ),
+                        ],
+                      ),
                     ),
                   )
-                : ListView(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    children: byUnit.entries
-                        .map((e) => _UnitSection(unitKey: e.key, entries: e.value))
-                        .toList(),
-                  ),
+                : byUnit.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No words found.',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        children: byUnit.entries
+                            .map((e) => _UnitSection(unitKey: e.key, entries: e.value))
+                            .toList(),
+                      ),
           ),
         ],
       ),

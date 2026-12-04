@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -21,6 +22,12 @@ class LessonScreen extends StatefulWidget {
 }
 
 class _LessonScreenState extends State<LessonScreen> {
+  static const _sttLocales = {
+    'de': 'de_DE', 'nl': 'nl_NL', 'da': 'da_DK',
+    'id': 'id_ID', 'ka': 'ka_GE', 'uz': 'uz_UZ',
+    'es': 'es_ES', 'fr': 'fr_FR', 'it': 'it_IT', 'ja': 'ja_JP',
+  };
+
   int _currentIndex = 0;
   String? _selectedAnswer;
   bool _answered = false;
@@ -29,6 +36,7 @@ class _LessonScreenState extends State<LessonScreen> {
   String _explanation = '';
   String _speakText = '';
   int _hearts = 5;
+  int _mistakes = 0;
   int _xp = 0;
   late List<Map<String, dynamic>> _exercises;
   final Set<int> _requeuedIndices = {};
@@ -54,6 +62,7 @@ class _LessonScreenState extends State<LessonScreen> {
       if (correct) {
         _xp += 10;
       } else {
+        _mistakes++;
         _hearts = (_hearts - 1).clamp(0, 5);
         if (!_requeuedIndices.contains(_currentIndex)) {
           _requeuedIndices.add(_currentIndex);
@@ -85,39 +94,55 @@ class _LessonScreenState extends State<LessonScreen> {
       xp: _xp,
     );
     await StreakService.recordPractice();
+    final streakData = await StreakService.getStreak();
+    final streakDays = streakData['currentDays'] as int? ?? 0;
     if (!mounted) return;
-    showDialog(
+
+    final displayStars = _mistakes == 0 ? 3 : (_mistakes <= 2 ? 2 : 1);
+    final earnedXp = _xp;
+
+    showGeneralDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        title: const Text('Lesson Complete!'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('You earned $_xp XP!'),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                3,
-                (i) => Icon(
-                  i < stars ? Icons.star : Icons.star_border,
-                  color: AppColors.xpGold,
-                  size: 32,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              context.pop();
-              context.go('/home');
-            },
-            child: const Text('Continue'),
-          ),
-        ],
+      barrierLabel: 'Lesson Complete',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 400),
+      transitionBuilder: (ctx, anim, _, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(curved),
+          child: FadeTransition(opacity: curved, child: child),
+        );
+      },
+      pageBuilder: (ctx, _, __) => _LessonCompleteOverlay(
+        stars: displayStars,
+        xp: earnedXp,
+        streakDays: streakDays,
+        onNextLesson: () {
+          Navigator.of(ctx).pop();
+          context.go('/home');
+        },
+        onPracticeAgain: () {
+          Navigator.of(ctx).pop();
+          setState(() {
+            final activeExercises =
+                CurriculumService().current?.exercises[widget.lessonId] ??
+                    lessonExercises[widget.lessonId] ??
+                    [];
+            _exercises = List<Map<String, dynamic>>.from(activeExercises);
+            _currentIndex = 0;
+            _selectedAnswer = null;
+            _answered = false;
+            _lastCorrect = false;
+            _hearts = 5;
+            _mistakes = 0;
+            _xp = 0;
+            _requeuedIndices.clear();
+          });
+        },
       ),
     );
   }
@@ -324,7 +349,7 @@ class _AnswerFooterState extends State<_AnswerFooter> {
       },
       listenFor: const Duration(seconds: 7),
       pauseFor: const Duration(seconds: 3),
-      localeId: 'de_DE',
+      localeId: _LessonScreenState._sttLocales[CurriculumService().currentCode] ?? 'de_DE',
     );
   }
 
@@ -541,6 +566,147 @@ class _AnswerFooterState extends State<_AnswerFooter> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+// ─── Lesson Complete Overlay ────────────────────────────────────────────────
+
+class _LessonCompleteOverlay extends StatelessWidget {
+  final int stars;
+  final int xp;
+  final int streakDays;
+  final VoidCallback onNextLesson;
+  final VoidCallback onPracticeAgain;
+
+  const _LessonCompleteOverlay({
+    required this.stars,
+    required this.xp,
+    required this.streakDays,
+    required this.onNextLesson,
+    required this.onPracticeAgain,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Star row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(3, (i) {
+                  final filled = i < stars;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      filled ? Icons.star_rounded : Icons.star_outline_rounded,
+                      color: filled ? AppColors.xpGold : AppColors.textSecondary,
+                      size: 56,
+                    )
+                        .animate(delay: Duration(milliseconds: 150 * i))
+                        .scale(begin: const Offset(0.3, 0.3), duration: 400.ms, curve: Curves.elasticOut)
+                        .fadeIn(duration: 250.ms),
+                  );
+                }),
+              ),
+              const SizedBox(height: 28),
+              // Title
+              const Text(
+                'Lesson Complete!',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              )
+                  .animate()
+                  .slideY(begin: 0.3, duration: 400.ms, curve: Curves.easeOut)
+                  .fadeIn(duration: 350.ms),
+              const SizedBox(height: 20),
+              // XP earned
+              Text(
+                '+$xp XP',
+                style: const TextStyle(
+                  fontSize: 40,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.xpGold,
+                ),
+              )
+                  .animate(delay: 200.ms)
+                  .slideY(begin: 0.4, duration: 400.ms, curve: Curves.easeOut)
+                  .fadeIn(duration: 350.ms),
+              const SizedBox(height: 16),
+              // Streak
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.streakOrange.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Text(
+                  '🔥 $streakDays day streak!',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              )
+                  .animate(delay: 350.ms)
+                  .slideY(begin: 0.3, duration: 400.ms, curve: Curves.easeOut)
+                  .fadeIn(duration: 350.ms),
+              const SizedBox(height: 48),
+              // Next Lesson button
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: onNextLesson,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.correct,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                    textStyle: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  child: const Text('Next Lesson'),
+                ),
+              )
+                  .animate(delay: 500.ms)
+                  .slideY(begin: 0.3, duration: 400.ms, curve: Curves.easeOut)
+                  .fadeIn(duration: 350.ms),
+              const SizedBox(height: 12),
+              // Practice Again button
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: onPracticeAgain,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    side: const BorderSide(color: AppColors.textSecondary),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                    textStyle: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                  child: const Text('Practice Again'),
+                ),
+              )
+                  .animate(delay: 580.ms)
+                  .slideY(begin: 0.3, duration: 400.ms, curve: Curves.easeOut)
+                  .fadeIn(duration: 350.ms),
+            ],
+          ),
+        ),
       ),
     );
   }

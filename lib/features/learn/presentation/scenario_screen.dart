@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 import 'package:koala/core/constants/app_colors.dart';
 import 'package:koala/features/learn/presentation/learn_screen.dart';
 import 'package:koala/services/audio_service.dart';
+import 'package:koala/services/progress_service.dart';
+import 'package:koala/services/streak_service.dart';
 import 'package:koala/services/usage_tracker.dart';
 import 'package:koala/widgets/word_drill_sheet.dart';
 
@@ -22,6 +24,8 @@ class _ScenarioScreenState extends State<ScenarioScreen> {
   final List<_Msg> _messages = [];
   bool _loading = false;
   bool _overLimit = false;
+  bool _xpAwarded = false;
+  int _userMessageCount = 0;
   final _input = TextEditingController();
   final _scroll = ScrollController();
 
@@ -79,6 +83,7 @@ class _ScenarioScreenState extends State<ScenarioScreen> {
     setState(() {
       _messages.add(_Msg(role: _Role.user, content: text));
       _loading = true;
+      _userMessageCount += 1;
     });
     _scrollToBottom();
     final reply = await _callApi(text);
@@ -91,6 +96,24 @@ class _ScenarioScreenState extends State<ScenarioScreen> {
     if (reply != null) {
       final firstLine = reply.split('\n').first.trim();
       if (firstLine.isNotEmpty) AudioService().speak(firstLine, langCode: _scenario!.language);
+    }
+    if (!_xpAwarded && _userMessageCount >= 3 && _scenario != null) {
+      _xpAwarded = true;
+      await ProgressService.saveLesson(
+        lessonId: 'scenario_${_scenario!.id}',
+        stars: 3,
+        xp: 15,
+      );
+      await StreakService.recordPractice();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('+15 XP'),
+            duration: Duration(seconds: 2),
+            backgroundColor: AppColors.xpGold,
+          ),
+        );
+      }
     }
   }
 

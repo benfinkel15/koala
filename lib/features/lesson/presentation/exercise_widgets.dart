@@ -1,5 +1,8 @@
 part of 'lesson_screen.dart';
 
+// ─── TapToBuild tile-hint flag (shown once per app session) ───────────────
+bool _tileHintShown = false;
+
 // ─── Multiple Choice ───────────────────────────────────────────────────────
 
 class _MultipleChoice extends StatelessWidget {
@@ -39,14 +42,14 @@ class _MultipleChoice extends StatelessWidget {
           if (answered) {
             if (i == correctIndex) {
               borderColor = AppColors.correct;
-              bgColor = AppColors.correct.withOpacity(0.1);
+              bgColor = AppColors.correct.withValues(alpha: 0.1);
             } else if (option == selectedAnswer) {
               borderColor = AppColors.incorrect;
-              bgColor = AppColors.incorrect.withOpacity(0.1);
+              bgColor = AppColors.incorrect.withValues(alpha: 0.1);
             }
           } else if (option == selectedAnswer) {
             borderColor = AppColors.primary;
-            bgColor = AppColors.primary.withOpacity(0.05);
+            bgColor = AppColors.primary.withValues(alpha: 0.05);
           }
 
           return GestureDetector(
@@ -86,38 +89,56 @@ class _TapToBuild extends StatefulWidget {
 }
 
 class _TapToBuildState extends State<_TapToBuild> {
-  final List<String> _selected = [];
+  // Tracks selected tiles as indices into _shuffledTiles to handle duplicates.
+  final List<int> _selectedIndices = [];
   late final List<String> _shuffledTiles;
 
   @override
   void initState() {
     super.initState();
     _shuffledTiles = List<String>.from(widget.exercise['tiles'])..shuffle();
+    if (!_tileHintShown) {
+      _tileHintShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tap a word to hear it in the target language'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      });
+    }
   }
 
-  void _tap(String word) {
+  void _tap(int tileIndex) {
     if (widget.answered) return;
-    setState(() => _selected.add(word));
+    setState(() => _selectedIndices.add(tileIndex));
+    final word = _shuffledTiles[tileIndex];
     final script = CurriculumService().phoneticToScript(word);
     AudioService().speak(script, langCode: CurriculumService().currentCode);
   }
 
-  void _remove(int i) {
+  void _remove(int selectionPos) {
     if (widget.answered) return;
-    setState(() => _selected.removeAt(i));
+    setState(() => _selectedIndices.removeAt(selectionPos));
   }
 
   void _check() {
     String normalize(String s) =>
         s.replaceAll(RegExp(r'[.,!?;:]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
-    final answer = _selected.join(' ');
+    final answer = _selectedIndices.map((i) => _shuffledTiles[i]).join(' ');
     widget.onAnswer(normalize(answer) == normalize(widget.exercise['target'] as String));
   }
 
   @override
   Widget build(BuildContext context) {
-    final available =
-        _shuffledTiles.where((t) => !_selected.contains(t)).toList();
+    final selectedSet = _selectedIndices.toSet();
+    final available = _shuffledTiles
+        .asMap()
+        .entries
+        .where((e) => !selectedSet.contains(e.key))
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,11 +172,11 @@ class _TapToBuildState extends State<_TapToBuild> {
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: _selected.asMap().entries.map((e) => GestureDetector(
+            children: _selectedIndices.asMap().entries.map((e) => GestureDetector(
               onTap: () => _remove(e.key),
               child: Chip(
-                  label: Text(e.value),
-                  backgroundColor: AppColors.primary.withOpacity(0.15)),
+                  label: Text(_shuffledTiles[e.value]),
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.15)),
             )).toList(),
           ),
         ),
@@ -164,17 +185,17 @@ class _TapToBuildState extends State<_TapToBuild> {
           spacing: 8,
           runSpacing: 8,
           children: available
-              .map((t) => GestureDetector(
-                    onTap: () => _tap(t),
+              .map((entry) => GestureDetector(
+                    onTap: () => _tap(entry.key),
                     child: Chip(
-                        label: Text(t),
+                        label: Text(entry.value),
                         backgroundColor: Colors.white,
                         side: const BorderSide(color: Colors.grey)),
                   ))
               .toList(),
         ),
         const SizedBox(height: 24),
-        if (!widget.answered && _selected.isNotEmpty)
+        if (!widget.answered && _selectedIndices.isNotEmpty)
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
@@ -237,8 +258,8 @@ class _FillBlankState extends State<_FillBlank> {
     Color fieldColor = Colors.white;
     if (widget.answered) {
       fieldColor = _isCorrect
-          ? AppColors.correct.withOpacity(0.1)
-          : AppColors.incorrect.withOpacity(0.1);
+          ? AppColors.correct.withValues(alpha: 0.1)
+          : AppColors.incorrect.withValues(alpha: 0.1);
     }
 
     return Column(
@@ -256,39 +277,47 @@ class _FillBlankState extends State<_FillBlank> {
               Text(parts[0],
                   style: const TextStyle(
                       fontSize: 22, fontWeight: FontWeight.bold)),
-            Container(
-              width: 120,
-              height: 48,
-              decoration: BoxDecoration(
-                color: fieldColor,
-                border: Border.all(
-                    color: widget.answered
-                        ? (_isCorrect ? AppColors.correct : AppColors.incorrect)
-                        : AppColors.primary,
-                    width: 2),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: widget.answered
-                  ? Center(
-                      child: Text(
-                        _isCorrect ? _controller.text.trim() : correct,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: _isCorrect ? AppColors.correct : AppColors.incorrect,
+            IntrinsicWidth(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 80, maxWidth: 240),
+                child: Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: fieldColor,
+                    border: Border.all(
+                        color: widget.answered
+                            ? (_isCorrect ? AppColors.correct : AppColors.incorrect)
+                            : AppColors.primary,
+                        width: 2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: widget.answered
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              _isCorrect ? _controller.text.trim() : correct,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: _isCorrect ? AppColors.correct : AppColors.incorrect,
+                              ),
+                            ),
+                          ),
+                        )
+                      : TextField(
+                          controller: _controller,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold),
+                          decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12)),
+                          onSubmitted: (_) => _check(),
                         ),
-                      ),
-                    )
-                  : TextField(
-                      controller: _controller,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.bold),
-                      decoration: const InputDecoration(
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.zero),
-                      onSubmitted: (_) => _check(),
-                    ),
+                ),
+              ),
             ),
             if (parts.length > 1 && parts[1].isNotEmpty)
               Text(parts[1],
@@ -400,8 +429,16 @@ class _ConjugationTableState extends State<_ConjugationTable> {
                   _controllers[i].text.trim().toLowerCase() ==
                       answers[i].toLowerCase();
 
+              Color? rowBg;
+              if (widget.answered) {
+                rowBg = isCorrect
+                    ? AppColors.correct.withValues(alpha: 0.1)
+                    : AppColors.incorrect.withValues(alpha: 0.1);
+              }
+
               return Container(
                 decoration: BoxDecoration(
+                  color: rowBg,
                   border: isLast
                       ? null
                       : Border(
