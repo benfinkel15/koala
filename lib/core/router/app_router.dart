@@ -12,6 +12,7 @@ import 'package:koala/features/profile/presentation/profile_screen.dart';
 import 'package:koala/features/read/presentation/passage_screen.dart';
 import 'package:koala/features/read/presentation/read_screen.dart';
 import 'package:koala/features/review/presentation/review_screen.dart';
+import 'package:koala/features/wordbank/presentation/word_bank_screen.dart';
 import 'package:koala/services/auth_service.dart';
 
 final appRouter = GoRouter(
@@ -46,6 +47,7 @@ final appRouter = GoRouter(
         GoRoute(path: '/read', builder: (_, __) => const ReadScreen()),
         GoRoute(path: '/review', builder: (_, __) => const ReviewScreen()),
         GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
+        GoRoute(path: '/wordbank', builder: (_, __) => const WordBankScreen()),
         GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
       ],
     ),
@@ -74,7 +76,8 @@ class MainScaffold extends StatelessWidget {
     if (location.startsWith('/read')) return 1;
     if (location.startsWith('/review')) return 2;
     if (location.startsWith('/home')) return 3;
-    if (location.startsWith('/profile')) return 4;
+    if (location.startsWith('/wordbank')) return 4;
+    if (location.startsWith('/profile')) return 5;
     return 0;
   }
 
@@ -90,7 +93,8 @@ class MainScaffold extends StatelessWidget {
             case 1: context.go('/read');
             case 2: context.go('/review');
             case 3: context.go('/home');
-            case 4: context.go('/profile');
+            case 4: context.go('/wordbank');
+            case 5: context.go('/profile');
           }
         },
         destinations: const [
@@ -98,6 +102,11 @@ class MainScaffold extends StatelessWidget {
           NavigationDestination(icon: Icon(Icons.menu_book), label: 'Read'),
           NavigationDestination(icon: Icon(Icons.replay_circle_filled), label: 'Review'),
           NavigationDestination(icon: Icon(Icons.grid_view), label: 'Classic'),
+          NavigationDestination(
+            icon: Icon(Icons.bookmark_outline),
+            selectedIcon: Icon(Icons.bookmark),
+            label: 'My Words',
+          ),
           NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
         ],
       ),

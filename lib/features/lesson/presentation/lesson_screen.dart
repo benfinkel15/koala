@@ -10,6 +10,7 @@ import 'package:koala/services/audio_service.dart';
 import 'package:koala/services/curriculum_generator.dart';
 import 'package:koala/services/progress_service.dart';
 import 'package:koala/services/streak_service.dart';
+import 'package:koala/services/word_bank_service.dart';
 
 part 'exercise_widgets.dart';
 
@@ -313,6 +314,7 @@ class _AnswerFooterState extends State<_AnswerFooter> {
   _SpeakState _speakState = _SpeakState.idle;
   double _score = 0;
   bool _sttAvailable = false;
+  bool _wordSaved = false;
 
   @override
   void initState() {
@@ -331,6 +333,27 @@ class _AnswerFooterState extends State<_AnswerFooter> {
       },
     );
     if (mounted) setState(() => _sttAvailable = available);
+  }
+
+  Future<void> _saveWord() async {
+    final langCode = CurriculumService().currentCode;
+    final word = widget.speakText.isNotEmpty
+        ? widget.speakText
+        : widget.correctAnswer;
+    if (word.isEmpty) return;
+    final entry = WordBankEntry(
+      word: word,
+      translation: widget.correctAnswer,
+      langCode: langCode,
+      context: widget.exerciseText,
+      addedAt: DateTime.now().toIso8601String(),
+    );
+    await WordBankService.addWord(entry);
+    if (!mounted) return;
+    setState(() => _wordSaved = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Saved to Word Bank')),
+    );
   }
 
   Future<void> _startListening() async {
@@ -533,6 +556,22 @@ class _AnswerFooterState extends State<_AnswerFooter> {
                   ],
                 ),
               ),
+              IconButton(
+                icon: Icon(
+                  _wordSaved
+                      ? Icons.bookmark
+                      : Icons.bookmark_add_outlined,
+                  color: _wordSaved
+                      ? AppColors.primary
+                      : AppColors.textSecondary,
+                  size: 20,
+                ),
+                tooltip: _wordSaved ? 'Saved' : 'Save to Word Bank',
+                onPressed: _wordSaved ? null : _saveWord,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+              const SizedBox(width: 8),
               IconButton(
                 icon: const Icon(Icons.flag_outlined,
                     color: AppColors.textSecondary, size: 20),

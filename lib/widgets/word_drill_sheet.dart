@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:koala/core/constants/app_colors.dart';
 import 'package:koala/services/audio_service.dart';
+import 'package:koala/services/word_bank_service.dart';
 import 'package:koala/services/word_explainer_service.dart';
 
 enum _Phase { loading, explanation, drill, result }
@@ -47,6 +48,7 @@ class _WordDrillSheetState extends State<WordDrillSheet> {
 
   final _answer = TextEditingController();
   bool? _correct;
+  bool _isSaved = false;
 
   String get _blankSentence {
     final pattern = RegExp(RegExp.escape(widget.word), caseSensitive: false);
@@ -66,6 +68,8 @@ class _WordDrillSheetState extends State<WordDrillSheet> {
   }
 
   Future<void> _load() async {
+    final saved = await WordBankService.isSaved(widget.word, widget.langCode);
+    if (mounted) setState(() => _isSaved = saved);
     try {
       final result = await WordExplainerService.explain(
         widget.word,
@@ -78,6 +82,31 @@ class _WordDrillSheetState extends State<WordDrillSheet> {
         _errorMsg = e.toString().replaceFirst('Exception: ', '');
         _phase = _Phase.explanation;
       });
+    }
+  }
+
+  Future<void> _toggleSave() async {
+    if (_isSaved) {
+      await WordBankService.removeWord(widget.word, widget.langCode);
+      if (!mounted) return;
+      setState(() => _isSaved = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Removed from Word Bank')),
+      );
+    } else {
+      final entry = WordBankEntry(
+        word: widget.word,
+        translation: _explanation?.translation ?? '',
+        langCode: widget.langCode,
+        context: widget.sentence,
+        addedAt: DateTime.now().toIso8601String(),
+      );
+      await WordBankService.addWord(entry);
+      if (!mounted) return;
+      setState(() => _isSaved = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Saved to Word Bank')),
+      );
     }
   }
 
@@ -132,6 +161,14 @@ class _WordDrillSheetState extends State<WordDrillSheet> {
             Text(widget.word,
                 style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
             const Spacer(),
+            IconButton(
+              icon: Icon(
+                _isSaved ? Icons.bookmark : Icons.bookmark_add_outlined,
+                color: _isSaved ? AppColors.primary : AppColors.textSecondary,
+              ),
+              tooltip: _isSaved ? 'Saved to Word Bank' : 'Save to Word Bank',
+              onPressed: _phase == _Phase.loading ? null : _toggleSave,
+            ),
             IconButton(
               icon: const Icon(Icons.volume_up, color: AppColors.primary),
               onPressed: () =>
